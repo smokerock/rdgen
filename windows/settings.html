@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>RDGen · Настройки Windows</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; background: #f5f7fa; color: #17263b; font: 15px/1.5 "Segoe UI", Arial, sans-serif }
+header { background: white; border-bottom: 1px solid #dfe5ec }
+.bar, main { width: min(1160px, 94%); margin: auto }
+.bar, .title, .actions, .heading { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+.bar { padding: 18px 0 }
+.bar b { font-size: 21px; letter-spacing: -.6px }
+.mark { width: 26px; height: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; transform: skewY(-6deg) }
+.mark i { background: #2857cd; border-radius: 2px }
+.mark i:last-child { background: #42b49e }
+.platform { border-left: 1px solid #dce1ea; padding-left: 14px; color: #5e6f84 }
+.title { justify-content: space-between; margin: 32px 0 24px }
+h1, h2, p { margin: 0 }
+h1 { font-size: clamp(24px, 3vw, 32px); line-height: 1.25; letter-spacing: -.9px }
+h2 { font-size: 18px }
+p { font-size: 14px; color: #526379; margin-top: 8px }
+button, select, input, textarea { font: inherit; color: inherit }
+button, select, input { background: white; border: 1px solid #cdd6e2; border-radius: 7px; padding: 9px 12px; font-size: 14px }
+button { cursor: pointer; font-weight: 600 }
+button:hover { background: #edf3fe }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid #90b8ff }
+button:disabled { opacity: .48; cursor: default }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 342px; align-items: start; gap: 22px; margin-bottom: 50px }
+section, aside { background: white; border: 1px solid #dce3ed; border-radius: 13px; box-shadow: 0 3px 6px #20324306 }
+nav { display: flex; flex-wrap: wrap; border-bottom: 1px solid #dce3ed; padding: 0 14px }
+nav button { padding: 17px 13px; border: 0; border-radius: 0; border-bottom: 3px solid transparent; color: #53647b }
+nav [aria-pressed=true] { border-color: #2857cd; color: #244ec1 }
+.row { display: grid; align-items: center; grid-template-columns: minmax(145px,1fr) 184px 146px; gap: 12px; padding: 14px 0; border-bottom: 1px solid #e8edf4 }
+.row:last-child { border: 0 }
+.row > select, .row > input { width: 100%; min-width: 0 }
+.row > label:first-child { font-weight: 500 }
+.lock { display: flex; align-items: center; font-size: 13px; gap: 7px; color: #45566d }
+.lock input { accent-color: #2857cd; width: 16px; height: 16px; margin: 0 }
+.lock:has(:disabled) { opacity: .45 }
+.fixed { font-size: 13px; color: #61728b }
+.panel { padding: 6px 22px 10px }
+.desc { padding: 14px 22px; margin: 0; font-size: 13px; background: #f3f7ff; color: #37507c }
+aside { padding: 20px; position: sticky; top: 16px }
+.heading { justify-content: space-between }
+.heading span { font-size: 13px; color: #2857cd; font-weight: 600 }
+textarea { resize: vertical; display: block; width: 100%; height: 222px; padding: 15px; border-radius: 8px; border: none; background: #14253d; color: #cef4e9; margin: 16px 0; font: 13px/1.6 Consolas, monospace }
+aside button { width: 100%; padding: 11px; margin-top: 8px }
+.primary { background: #2857cd; color: white; border-color: #2857cd }
+.primary:hover { background: #2048b0 }
+#status { font-size: 14px; color: #07715a; margin-top: 10px }
+#status.error { color: #b13628 }
+@media(max-width:1000px) { .layout { grid-template-columns: 1fr } aside { position: static } }
+@media(max-width:660px) {
+  .row { grid-template-columns: minmax(0,1fr) 132px; gap: 8px }
+  .row > label:first-child { grid-column: 1/-1 }
+  .panel { padding: 8px 14px }
+  nav { padding: 0 4px }
+  nav button { padding: 12px 8px }
+  .platform { font-size: 13px }
+  .title { margin: 22px 0 }
+}
+</style>
+</head>
+<body>
+<header><div class="bar"><span class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+<b>RDGen</b><span class="platform">RustDesk 1.5.0 · Windows x64</span></div></header>
+<main>
+<div class="title">
+  <div><h1>Настройки клиента</h1><p>Профиль для EXE и MSI. Пустые поля сохраняют штатное поведение RustDesk.</p></div>
+  <div class="actions">
+    <button id="open">Открыть JSON</button><input id="file" type="file" accept=".json" hidden>
+    <button id="reset">Сбросить</button>
+  </div>
+</div>
+<div class="layout">
+  <section>
+    <nav aria-label="Разделы настроек"></nav>
+    <p class="desc">«Закрепить» задаёт обязательное значение. В остальных случаях пользователь сможет изменить настройку.</p>
+    <div id="panels"></div>
+  </section>
+  <aside>
+    <div class="heading"><h2>Профиль JSON</h2><span id="count"></span></div>
+    <textarea readonly spellcheck="false" aria-label="Готовые настройки"></textarea>
+    <p>Вставьте JSON в поле «Дополнительные настройки» при запуске сборки в GitHub Actions.</p>
+    <button class="primary" id="copy">Скопировать JSON</button>
+    <button id="save">Скачать settings.json</button>
+    <div id="status" role="status"></div>
+  </aside>
+</div>
+</main>
+<script>
+const groups = {
+  'Подключение': [
+    ['conn-type', 'Направление подключений', {both:'В обе стороны', incoming:'Только входящие', outgoing:'Только исходящие'}],
+    ['approve-mode', 'Подтверждение сеанса', {click:'По клику', 'password-click':'Пароль или клик', password:'По паролю'}],
+    ['lock-server', 'Закрепить адреса и ключ из сборки'],
+    ['enable-lan-discovery', 'Обнаружение в локальной сети'],
+    ['direct-server', 'Подключение по IP'],
+    ['allow-only-conn-window-open', 'Принимать подключения только при открытом окне'],
+    ['allow-auto-disconnect', 'Отключение при бездействии'],
+    ['auto-disconnect-timeout', 'Тайм-аут, мин', 'minutes']
+  ],
+  'Разрешения': [
+    ['access-mode', 'Режим доступа', {custom:'Выборочно', view:'Только просмотр', full:'Полный доступ'}],
+    ['enable-keyboard', 'Управление мышью и клавиатурой'],
+    ['enable-clipboard', 'Буфер обмена'],
+    ['enable-file-transfer', 'Передача файлов'],
+    ['enable-audio', 'Звук'],
+    ['enable-camera', 'Камера'],
+    ['enable-terminal', 'Терминал'],
+    ['enable-tunnel', 'TCP-туннели'],
+    ['enable-remote-restart', 'Удалённая перезагрузка'],
+    ['enable-record-session', 'Запись сеанса'],
+    ['enable-remote-printer', 'Удалённая печать'],
+    ['enable-block-input', 'Блокировка локального ввода'],
+    ['enable-privacy-mode', 'Режим приватности']
+  ],
+  'Интерфейс': [
+    ['lang', 'Язык', {default:'Системный', ru:'Русский', en:'English', de:'Deutsch', fr:'Français', es:'Español', uk:'Українська'}],
+    ['theme', 'Тема', {system:'Системная',light:'Светлая',dark:'Тёмная'}],
+    ['enable-confirm-closing-tabs', 'Подтверждать закрытие вкладок'],
+    ['enable-open-new-connections-in-tabs', 'Новые подключения во вкладках'],
+    ['disable-settings', 'Отключить меню настроек'],
+    ['disable-account', 'Отключить учётную запись'],
+    ['disable-ab', 'Отключить адресную книгу']
+  ],
+  'Система': [
+    ['allow-remote-config-modification', 'Удалённое изменение конфигурации'],
+    ['enable-check-update', 'Проверка обновлений'],
+    ['enable-hwcodec', 'Аппаратные кодеки'],
+    ['enable-abr', 'Адаптивный битрейт'],
+    ['allow-remove-wallpaper', 'Убирать обои на время сеанса']
+  ]
+};
+const fixed = new Set(['conn-type','lock-server','disable-settings','disable-ab','disable-account']);
+const fields = new Map();
+const $ = selector => document.querySelector(selector);
+const statusBox = $('#status');
+const preview = $('textarea');
+const make = (tag, parent, text = '') => {
+  const item = document.createElement(tag);
+  item.textContent = text;
+  parent.append(item);
+  return item;
+};
+for (const [title, options] of Object.entries(groups)) {
+  const tab = make('button', $('nav'), title);
+  const panel = make('div', $('#panels'));
+  panel.className = 'panel';
+  tab.onclick = () => {
+    for (const other of document.querySelectorAll('nav button')) {
+      other.setAttribute('aria-pressed', other === tab);
+    }
+    for (const other of document.querySelectorAll('.panel')) other.hidden = other !== panel;
+  };
+  for (const [key, label, values = {Y:'Включить', N:'Выключить'}] of options) {
+    const row = make('div', panel);
+    row.className = 'row';
+    make('label', row, label).htmlFor = key;
+    const input = make(values === 'minutes' ? 'input' : 'select', row);
+    input.id = key;
+    if (values === 'minutes') {
+      input.placeholder = '1–9999';
+      input.inputMode = 'numeric';
+    } else {
+      input.add(new Option('Не задано', ''));
+      for (const [value, text] of Object.entries(values)) input.add(new Option(text, value));
+    }
+    let lock;
+    if (fixed.has(key)) {
+      make('span', row, 'При сборке').className = 'fixed';
+    } else {
+      const holder = make('label', row);
+      holder.className = 'lock';
+      lock = make('input', holder);
+      lock.type = 'checkbox';
+      lock.setAttribute('aria-label', 'Закрепить · ' + label);
+      holder.append('Закрепить');
+    }
+    fields.set(key, {input, lock, values});
+  }
+}
+$('nav button').click();
+
+function message(text, error = false) {
+  statusBox.className = error ? 'error' : '';
+  statusBox.textContent = text;
+}
+function render() {
+  const profile = {};
+  const defaults = {};
+  const overrides = {};
+  let error = '';
+  for (const [key, {input, lock}] of fields) {
+    const value = input.value;
+    if (lock) {
+      lock.disabled = !value;
+      if (!value) lock.checked = false;
+    }
+    if (!value) continue;
+    if (key === 'auto-disconnect-timeout' && !/^[1-9][0-9]{0,3}$/.test(value)) {
+      error = 'Введите тайм-аут от 1 до 9999 минут.';
+    }
+    if (!lock) profile[key] = value;
+    else if (lock.checked) overrides[key] = value;
+    else defaults[key] = value;
+  }
+  const permissions = groups['Разрешения'].slice(1).map(([key]) => key);
+  if (permissions.some(key => overrides[key] || defaults[key])) {
+    const mode = $('#access-mode').value;
+    if (mode && mode !== 'custom') {
+      error = 'Для отдельных разрешений выберите режим «Выборочно».';
+    } else if (permissions.some(key => overrides[key])) {
+      if (defaults['access-mode']) error = 'Закрепите режим «Выборочно» для обязательных разрешений.';
+      overrides['access-mode'] = 'custom';
+    } else if (!overrides['access-mode']) {
+      defaults['access-mode'] = 'custom';
+    }
+  }
+  const count = Object.keys(profile).length + Object.keys(defaults).length + Object.keys(overrides).length;
+  if (Object.keys(defaults).length) profile['default-settings'] = defaults;
+  if (Object.keys(overrides).length) profile['override-settings'] = overrides;
+  $('#count').textContent = 'Задано · ' + count;
+  $('#copy').disabled = $('#save').disabled = Boolean(error);
+  preview.value = error ? '' : JSON.stringify(profile, null, 2);
+  message(error, Boolean(error));
+}
+function restore(profile) {
+  const pending = new Map();
+  function add(key, value, section) {
+    const field = fields.get(key);
+    if (!field || pending.has(key) || Boolean(field.lock) !== Boolean(section)) {
+      throw new Error('Проверьте поле ' + key);
+    }
+    const valid = field.values === 'minutes' ? /^[1-9][0-9]{0,3}$/.test(value) : Object.hasOwn(field.values, value);
+    if (typeof value !== 'string' || !valid) throw new Error('Проверьте значение ' + key);
+    pending.set(key, {value, locked:section === 'override-settings'});
+  }
+  const isObject = item => item && typeof item === 'object' && !Array.isArray(item);
+  if (!isObject(profile)) throw new Error('Выберите settings.json');
+  for (const [key, value] of Object.entries(profile)) {
+    if (['default-settings', 'override-settings'].includes(key)) {
+      if (!isObject(value)) throw new Error('Проверьте раздел ' + key);
+      for (const [option, setting] of Object.entries(value)) add(option, setting, key);
+    } else add(key, value);
+  }
+  for (const [key, field] of fields) {
+    const item = pending.get(key);
+    field.input.value = item?.value ?? '';
+    if (field.lock) field.lock.checked = Boolean(item?.locked);
+  }
+  render();
+}
+$('#panels').oninput = render;
+$('#reset').onclick = () => restore({});
+$('#open').onclick = () => $('#file').click();
+$('#file').onchange = async event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    restore(data.advanced ?? data);
+  } catch (error) {
+    message('Ошибка загрузки. ' + error.message, true);
+  }
+  event.target.value = '';
+};
+$('#copy').onclick = async () => {
+  const compact = JSON.stringify(JSON.parse(preview.value));
+  try {
+    await navigator.clipboard.writeText(compact);
+    message('JSON скопирован');
+  } catch {
+    preview.value = compact;
+    preview.select();
+    message('Нажмите Ctrl+C для копирования');
+  }
+};
+$('#save').onclick = () => {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([preview.value], {type:'application/json'}));
+  link.download = 'settings.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+render();
+</script>
+</body>
+</html>

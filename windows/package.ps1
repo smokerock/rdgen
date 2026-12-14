@@ -14,7 +14,11 @@ New-Item -ItemType Directory dist | Out-Null
 # Use RustDesk's WiX project to retain its service, upgrade and uninstall actions.
 Push-Location res/msi
 try {
-    python preprocess.py --app-name $name --manufacturer $env:COMPANY --version $version --revision-version 0 -d ../../rustdesk
+    $connectionArgs = @()
+    if ($env:CONNECTION_TYPE -in @('incoming', 'outgoing')) {
+        $connectionArgs = @('--conn-type', $env:CONNECTION_TYPE)
+    }
+    python preprocess.py --app-name $name --manufacturer $env:COMPANY --version $version --revision-version 0 -d ../../rustdesk @connectionArgs
     nuget restore msi.sln
     msbuild msi.sln -p:Configuration=Release -p:Platform=x64 /p:TargetVersion=Windows10
     Copy-Item Package/bin/x64/Release/en-us/Package.msi "../../dist/$stem.msi"
@@ -42,6 +46,9 @@ if ($properties.ProductName -cne $name -or $properties.ALLUSERS -ne '1' -or
     throw 'Unexpected MSI identity, version or installation scope.'
 }
 Write-Output "Verified per-machine MSI $name $version, UpgradeCode $($properties.UpgradeCode)"
+if ($connectionArgs.Count -and $properties.CC_CONNECTION_TYPE -ne $env:CONNECTION_TYPE) {
+    throw 'MSI connection type differs from the client profile.'
+}
 
 # Build the portable EXE from the same payload.
 $manifest = Get-Content res/manifest.xml | Where-Object { $_ -notmatch 'dpiAware' }

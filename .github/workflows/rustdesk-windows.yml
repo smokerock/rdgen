@@ -29,6 +29,10 @@ on:
         type: string
         required: true
         default: '1'
+      advanced:
+        description: Дополнительные настройки JSON из windows/settings.html
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -156,6 +160,7 @@ jobs:
           COMPANY: ${{ steps.client.outputs.company }}
           MSI_VERSION: ${{ steps.client.outputs.version }}
           UPGRADE_CODE: ${{ steps.client.outputs.upgrade }}
+          CONNECTION_TYPE: ${{ steps.client.outputs.direction }}
         run: ./generator/windows/package.ps1
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
