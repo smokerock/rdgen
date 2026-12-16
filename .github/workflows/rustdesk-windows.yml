@@ -1,0 +1,170 @@
+name: RustDesk Windows x64
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: Имя приложения и службы (латиница, цифры, дефис)
+        type: string
+        required: true
+        default: HelpDesk
+      company:
+        description: Компания (латиница)
+        type: string
+      server:
+        description: ID-сервер (имя или IPv4, при необходимости с портом)
+        type: string
+        required: true
+      key:
+        description: Публичный ключ из id_ed25519.pub
+        type: string
+        required: true
+      relay:
+        description: Relay-сервер (необязательно, имя или IPv4 с портом)
+        type: string
+      api:
+        description: URL API (необязательно)
+        type: string
+      build:
+        description: Номер сборки MSI от 1 до 65535, версия 1.5.N
+        type: string
+        required: true
+        default: '1'
+      advanced:
+        description: Дополнительные настройки JSON из windows/settings.html
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  # RustDesk 1.5.0. Keep both checkouts and the patch assertions in sync.
+  SOURCE_REF: fada664df7a294d1d1a9ca3e7cd3637069122f17
+
+jobs:
+  bridge:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+          sparse-checkout: windows
+      - name: Validate profile before building
+        env:
+          CLIENT_PROFILE: ${{ toJSON(inputs) }}
+        run: python3 windows/rdgen.py
+
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          repository: rustdesk/rustdesk
+          ref: ${{ env.SOURCE_REF }}
+          submodules: recursive
+          path: upstream
+          persist-credentials: false
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake libclang-dev libgtk-3-dev llvm-dev nasm ninja-build pkg-config
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
+        with:
+          toolchain: '1.75'
+          components: rustfmt
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version: '3.22.3'
+          channel: stable
+      - name: Generate the Flutter bridge
+        working-directory: upstream
+        run: |
+          cargo install cargo-expand --version 1.0.95 --locked
+          cargo install flutter_rust_bridge_codegen --version 1.80.1 --features uuid --locked
+          sed -i 's/extended_text: 14.0.0/extended_text: 13.0.0/g' flutter/pubspec.yaml
+          (cd flutter && flutter pub get)
+          flutter_rust_bridge_codegen --rust-input ./src/flutter_ffi.rs \
+            --dart-output ./flutter/lib/generated_bridge.dart \
+            --c-output ./flutter/macos/Runner/bridge_generated.h
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: bridge
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            upstream/src/bridge_generated*.rs
+            upstream/flutter/lib/generated_bridge*.dart
+
+  windows:
+    needs: bridge
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          repository: rustdesk/rustdesk
+          ref: ${{ env.SOURCE_REF }}
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          path: generator
+          sparse-checkout: windows
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: bridge
+      - name: Apply client profile
+        id: client
+        env:
+          CLIENT_PROFILE: ${{ toJSON(inputs) }}
+        run: |
+          if ((Test-Path generator/windows/icon.png) -or (Test-Path generator/windows/logo.png)) {
+            python -m pip install Pillow
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+          python generator/windows/rdgen.py --source .
+      - uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0
+        with:
+          version: '15.0.6'
+      - uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+          architecture: x64
+      - name: Prepare RustDesk Flutter engine
+        run: |
+          flutter precache --windows
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $root = Split-Path (Split-Path (Get-Command flutter).Source)
+          Invoke-WebRequest https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile engine.zip
+          Expand-Archive engine.zip -DestinationPath engine
+          Copy-Item engine/* "$root/bin/cache/artifacts/engine/windows-x64-release/" -Force -Recurse
+          $patch = Resolve-Path .github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff
+          git -C $root apply --ignore-space-change $patch
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
+        with:
+          toolchain: '1.75'
+          components: rustfmt
+          targets: x86_64-pc-windows-msvc
+      - uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2
+        with:
+          vcpkgDirectory: C:\vcpkg
+          vcpkgGitCommitId: 9e593bb18ea69cc5095e012465dcd675a822ed0d
+      - name: Install native dependencies
+        shell: bash
+        env:
+          VCPKG_DEFAULT_HOST_TRIPLET: x64-windows-static
+        run: |
+          "$VCPKG_ROOT/vcpkg" install --triplet x64-windows-static --x-install-root="$VCPKG_ROOT/installed"
+      - uses: microsoft/setup-msbuild@6fb02220983dee41ce7ae257b6f4d8f9bf5ed4ce
+      - name: Compile RustDesk and package EXE and MSI
+        env:
+          CLIENT_NAME: ${{ steps.client.outputs.name }}
+          COMPANY: ${{ steps.client.outputs.company }}
+          MSI_VERSION: ${{ steps.client.outputs.version }}
+          UPGRADE_CODE: ${{ steps.client.outputs.upgrade }}
+          CONNECTION_TYPE: ${{ steps.client.outputs.direction }}
+        run: ./generator/windows/package.ps1
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ${{ steps.client.outputs.name }}-${{ steps.client.outputs.version }}-x64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
